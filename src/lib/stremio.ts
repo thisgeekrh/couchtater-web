@@ -115,8 +115,11 @@ const RD = 'https://api.real-debrid.com/rest/1.0'
  * permission, which it doesn't answer.
  */
 /** The Real-Debrid helper from Settings, if one is set, else Real-Debrid itself. */
+/** Couch Tater's own Real-Debrid helper, used unless Settings names a different one. */
+export const DEFAULT_RD_HELPER = 'https://couchtater-rd.matt-e38.workers.dev'
+
 function rdBase() {
-  const helper = String(getPref('rdHelper', '') || '').trim().replace(/\/+$/, '')
+  const helper = (String(getPref('rdHelper', '') || '').trim() || DEFAULT_RD_HELPER).replace(/\/+$/, '')
   return helper ? `${helper}/rest/1.0` : RD
 }
 
@@ -387,7 +390,7 @@ export class StremioClient {
         // Fall back to the add-on's own link, which the video player can open directly.
         if (!s.url) throw e
         const why = e instanceof Error ? e.message : String(e)
-        const tip = /couldn't reach/i.test(why) && !getPref('rdHelper', '') ? ' Set up the Real-Debrid helper in Settings to fix this.' : ''
+        const tip = /couldn't reach/i.test(why) ? ' The Real-Debrid helper may be down; check the address in Settings.' : ''
         return { url: s.url, hls: false, note: `Real-Debrid: ${why}.${tip} Trying the original link.` }
       }
     }

@@ -30,7 +30,8 @@ Every push to `main` publishes to GitHub Pages (see `.github/workflows/pages.yml
 ## Real-Debrid helper (needed for Real-Debrid in the car)
 
 Real-Debrid's API doesn't accept requests from web pages, so the car's browser can't reach it
-directly. A tiny free Cloudflare Worker passes the requests along:
+directly. The app uses Couch Tater's own helper by default. To run your own instead, set up a
+tiny free Cloudflare Worker and put its address in Settings:
 
 1. Sign in at dash.cloudflare.com (free account) › Workers & Pages › Create › Worker.
 2. Name it (for example `couchtater-rd`), click Deploy, then Edit code.

@@ -158,8 +158,8 @@ function StremioSignIn() {
           <input value={rd} onChange={e => setRd(e.target.value)} placeholder="From real-debrid.com/apitoken" />
         </label>
         <label className="field">
-          <span>Real-Debrid helper address (needed in the car's browser; see the README to set one up free)</span>
-          <input value={helper} onChange={e => setHelper(e.target.value)} placeholder="https://couchtater-rd.yourname.workers.dev" />
+          <span>Real-Debrid helper address (optional; leave blank to use Couch Tater's own)</span>
+          <input value={helper} onChange={e => setHelper(e.target.value)} placeholder={Stremio.DEFAULT_RD_HELPER} />
         </label>
         <button className="btn small" onClick={() => { setAccounts({ ...accounts, stremio: { ...accounts.stremio!, realDebridToken: rd.trim() || undefined } }); setPref('rdHelper', helper.trim()); setStatus('Saved.') }}>Save</button>{' '}
         <button className="btn small" onClick={() => { const { stremio, ...rest } = accounts; setAccounts(rest) }}>Sign out</button>
