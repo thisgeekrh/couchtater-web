@@ -1,4 +1,5 @@
 import { fetchJSON } from './http'
+import { getPref } from './store'
 import type { MediaItem, Row } from './types'
 import type { StremioAccount } from './store'
 
@@ -113,9 +114,15 @@ const RD = 'https://api.real-debrid.com/rest/1.0'
  * keeps the request "simple", so the car's browser doesn't first ask Real-Debrid for
  * permission, which it doesn't answer.
  */
+/** The Real-Debrid helper from Settings, if one is set, else Real-Debrid itself. */
+function rdBase() {
+  const helper = String(getPref('rdHelper', '') || '').trim().replace(/\/+$/, '')
+  return helper ? `${helper}/rest/1.0` : RD
+}
+
 async function rd(path: string, token: string, form?: Record<string, string>) {
   const sep = path.includes('?') ? '&' : '?'
-  return fetchJSON<any>(`${RD}${path}${sep}auth_token=${encodeURIComponent(token)}`, {
+  return fetchJSON<any>(`${rdBase()}${path}${sep}auth_token=${encodeURIComponent(token)}`, {
     method: form ? 'POST' : 'GET',
     body: form ? new URLSearchParams(form) : undefined,
     timeout: 15000
@@ -370,17 +377,18 @@ export class StremioClient {
   }
 
   /** The link to play: Real-Debrid's browser-ready stream when possible, else the file itself. */
-  async resolve(s: Stream): Promise<{ url: string; hls: boolean; note?: string }> {
+  async resolve(s: Stream): Promise<{ url: string; hls: boolean; note?: string; fallback?: string }> {
     if (s.realDebrid) {
       try {
         const r = await realDebridStream(s.realDebrid)
-        if (r.hls) return { url: r.hls, hls: true }
+        if (r.hls) return { url: r.hls, hls: true, fallback: r.direct }
         if (r.direct) return { url: r.direct, hls: false, note: "Real-Debrid couldn't convert this one, so it plays as-is." }
       } catch (e) {
         // Fall back to the add-on's own link, which the video player can open directly.
         if (!s.url) throw e
         const why = e instanceof Error ? e.message : String(e)
-        return { url: s.url, hls: false, note: `Real-Debrid: ${why}. Trying the original link.` }
+        const tip = /couldn't reach/i.test(why) && !getPref('rdHelper', '') ? ' Set up the Real-Debrid helper in Settings to fix this.' : ''
+        return { url: s.url, hls: false, note: `Real-Debrid: ${why}.${tip} Trying the original link.` }
       }
     }
     if (s.url) return { url: s.url, hls: /\.m3u8(\?|$)/.test(s.url) }

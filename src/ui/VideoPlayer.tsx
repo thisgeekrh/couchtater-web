@@ -45,7 +45,13 @@ export function VideoPlayer({ request }: { request: PlayRequest }) {
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls!.recoverMediaError()
-        else setError('The stream stopped. Check the connection and try again.')
+        else if (request.fallback && !v.dataset.fellBack) {
+          // The converted stream was blocked: play Real-Debrid's plain file instead.
+          v.dataset.fellBack = '1'
+          hls!.destroy()
+          v.src = request.fallback
+          v.play().catch(() => setPaused(true))
+        } else setError('The stream stopped. Check the connection and try again.')
       })
     } else {
       v.src = request.url

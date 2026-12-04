@@ -4,6 +4,7 @@ import { useApp } from '../state'
 import * as Plex from '../lib/plex'
 import * as Stremio from '../lib/stremio'
 import * as Abs from '../lib/abs'
+import { getPref, setPref } from '../lib/store'
 
 function QR({ text }: { text: string }) {
   const [src, setSrc] = useState<string>()
@@ -91,6 +92,7 @@ function StremioSignIn() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rd, setRd] = useState(accounts.stremio?.realDebridToken ?? '')
+  const [helper, setHelper] = useState<string>(getPref('rdHelper', ''))
   const [status, setStatus] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -103,7 +105,11 @@ function StremioSignIn() {
           <span>Real-Debrid API token (optional). Torrentio links with Real-Debrid already work without it.</span>
           <input value={rd} onChange={e => setRd(e.target.value)} placeholder="From real-debrid.com/apitoken" />
         </label>
-        <button className="btn small" onClick={() => { setAccounts({ ...accounts, stremio: { ...accounts.stremio!, realDebridToken: rd.trim() || undefined } }); setStatus('Saved.') }}>Save token</button>{' '}
+        <label className="field">
+          <span>Real-Debrid helper address (needed in the car's browser; see the README to set one up free)</span>
+          <input value={helper} onChange={e => setHelper(e.target.value)} placeholder="https://couchtater-rd.yourname.workers.dev" />
+        </label>
+        <button className="btn small" onClick={() => { setAccounts({ ...accounts, stremio: { ...accounts.stremio!, realDebridToken: rd.trim() || undefined } }); setPref('rdHelper', helper.trim()); setStatus('Saved.') }}>Save</button>{' '}
         <button className="btn small" onClick={() => { const { stremio, ...rest } = accounts; setAccounts(rest) }}>Sign out</button>
         {status && <p className="note" style={{ margin: '12px 0 0' }}>{status}</p>}
       </div>

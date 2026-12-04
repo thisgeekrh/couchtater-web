@@ -32,7 +32,7 @@ export function StreamPicker({ item }: { item: import('../lib/types').MediaItem 
     try {
       const r = await stremio!.resolve(s)
       setPickStream(undefined)
-      setPlaying({ item, url: r.url, hls: r.hls, startAt: item.position ?? 0, note: r.note })
+      setPlaying({ item, url: r.url, hls: r.hls, startAt: item.position ?? 0, note: r.note, fallback: r.fallback })
     } catch (e: any) {
       setError(e.message)
     } finally {

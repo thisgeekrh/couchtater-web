@@ -17,6 +17,8 @@ export interface PlayRequest {
   hls: boolean
   startAt: number
   note?: string
+  /** A plain file to try if the converted stream can't load. */
+  fallback?: string
   stop?: () => void
 }
 

@@ -26,3 +26,17 @@ npm run build
 ```
 
 Every push to `main` publishes to GitHub Pages (see `.github/workflows/pages.yml`).
+
+## Real-Debrid helper (needed for Real-Debrid in the car)
+
+Real-Debrid's API doesn't accept requests from web pages, so the car's browser can't reach it
+directly. A tiny free Cloudflare Worker passes the requests along:
+
+1. Sign in at dash.cloudflare.com (free account) › Workers & Pages › Create › Worker.
+2. Name it (for example `couchtater-rd`), click Deploy, then Edit code.
+3. Replace the code with `helper/realdebrid-worker.js` from this repo and Deploy.
+4. Optional: under Settings › Variables add `ALLOWED_ORIGIN` = `https://thisgeekrh.github.io`.
+5. In the web app: Settings › Stremio › Real-Debrid helper address, paste the Worker's
+   address (like `https://couchtater-rd.yourname.workers.dev`) and Save.
+
+The worker only talks to Real-Debrid and keeps nothing.
