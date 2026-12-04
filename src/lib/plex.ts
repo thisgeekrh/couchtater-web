@@ -161,11 +161,16 @@ export class PlexClient {
     return (json?.MediaContainer?.Metadata ?? []).map((m: any) => convert(server, base, m)) as MediaItem[]
   }
 
-  async libraries(server: PlexServerInfo) {
+  /** Every movie and TV library on the server, hidden ones included (for Settings). */
+  async allLibraries(server: PlexServerInfo) {
     const json = await get(server, '/library/sections')
     return (json?.MediaContainer?.Directory ?? [])
       .filter((d: any) => d.type === 'movie' || d.type === 'show')
       .map((d: any) => ({ key: d.key as string, title: d.title as string, kind: (d.type === 'movie' ? 'movie' : 'show') as MediaKind }))
+  }
+
+  async libraries(server: PlexServerInfo) {
+    return (await this.allLibraries(server))
       .filter((l: any) => !(this.account.hiddenLibraries ?? []).includes(`${server.id}/${l.key}`))
   }
 

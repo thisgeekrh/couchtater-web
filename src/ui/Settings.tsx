@@ -14,6 +14,57 @@ function QR({ text }: { text: string }) {
   return src ? <img src={src} alt="QR code to sign in on your phone" /> : null
 }
 
+/** Turn Plex libraries on or off: hidden ones leave Home, Movies, Shows and Search. */
+function PlexLibraries() {
+  const { accounts, setAccounts, plex } = useApp()
+  const [libs, setLibs] = useState<{ server: string; serverName: string; key: string; title: string }[]>()
+  const [error, setError] = useState<string>()
+  const servers = accounts.plex?.servers ?? []
+
+  useEffect(() => {
+    if (!plex) return
+    let live = true
+    Promise.all(servers.map(async s => {
+      try {
+        return (await plex.allLibraries(s)).map((l: { key: string; title: string }) => ({ server: s.id, serverName: s.name, key: l.key, title: l.title }))
+      } catch {
+        return []
+      }
+    })).then(all => live && setLibs(all.flat())).catch(e => live && setError(e.message))
+    return () => { live = false }
+    // Load once per sign-in, not every time a library is switched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts.plex?.accountToken])
+
+  if (error) return <p className="note error" style={{ margin: '14px 0 0' }}>{error}</p>
+  if (!libs) return <p className="note" style={{ margin: '14px 0 0' }}>Loading libraries…</p>
+  if (!libs.length) return null
+
+  const hidden = accounts.plex?.hiddenLibraries ?? []
+  const toggle = (id: string) => {
+    const next = hidden.includes(id) ? hidden.filter(h => h !== id) : [...hidden, id]
+    setAccounts({ ...accounts, plex: { ...accounts.plex!, hiddenLibraries: next } })
+  }
+  const many = new Set(libs.map(l => l.server)).size > 1
+
+  return (
+    <div style={{ marginTop: 18 }}>
+      <p className="note" style={{ margin: '0 0 10px' }}>Libraries to show (tap to turn on or off):</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {libs.map(l => {
+          const id = `${l.server}/${l.key}`
+          const on = !hidden.includes(id)
+          return (
+            <button key={id} className={'btn small' + (on ? ' primary' : '')} onClick={() => toggle(id)} aria-pressed={on}>
+              {on ? '✓ ' : ''}{l.title}{many ? ` · ${l.serverName}` : ''}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** Plex: scan the code with your phone and sign in there, nothing to type in the car. */
 function PlexSignIn() {
   const { accounts, setAccounts } = useApp()
@@ -61,6 +112,7 @@ function PlexSignIn() {
           setAccounts({ ...accounts, plex: { ...accounts.plex!, servers } })
         }}>Refresh servers</button>{' '}
         <button className="btn small" onClick={() => { const { plex, ...rest } = accounts; setAccounts(rest) }}>Disconnect</button>
+        <PlexLibraries />
       </div>
     )
   }
