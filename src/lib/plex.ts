@@ -264,7 +264,9 @@ export class PlexClient {
       protocol: 'hls',
       fastSeek: 1,
       directPlay: 0,
-      directStream: 1,
+      // Always convert the picture to plain 8-bit H.264. Copying the original video (HEVC,
+      // 10-bit) gave sound with a black screen in the car's browser.
+      directStream: 0,
       directStreamAudio: 0,
       audioBoost: 100,
       subtitles: 'burn',
@@ -277,6 +279,11 @@ export class PlexClient {
       'X-Plex-Client-Identifier': deviceId(),
       'X-Plex-Product': PRODUCT,
       'X-Plex-Platform': 'Chrome',
+      'X-Plex-Client-Profile-Extra': [
+        'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac)',
+        'add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.bitDepth&value=8)',
+        'add-limitation(scope=videoCodec&scopeName=h264&type=match&name=video.profile&list=baseline|main|high)'
+      ].join('+'),
       'X-Plex-Device': 'Tesla',
       'X-Plex-Token': server.accessToken
     })}`
