@@ -38,7 +38,14 @@ export function VideoPlayer({ request }: { request: PlayRequest }) {
       if (request.startAt > 5 && v.duration && request.startAt < v.duration - 30) v.currentTime = request.startAt
     }
     if (request.hls && Hls.isSupported()) {
-      hls = new Hls({ maxBufferLength: 40, enableWorker: true })
+      hls = new Hls({
+        maxBufferLength: 40,
+        enableWorker: true,
+        // Plex needs a few seconds to start converting, so be patient before calling it failed.
+        manifestLoadingMaxRetry: 6, manifestLoadingRetryDelay: 1500, manifestLoadingTimeOut: 30000,
+        levelLoadingMaxRetry: 8, levelLoadingRetryDelay: 1500, levelLoadingTimeOut: 30000,
+        fragLoadingMaxRetry: 8, fragLoadingRetryDelay: 1500, fragLoadingTimeOut: 60000
+      })
       hls.loadSource(request.url)
       hls.attachMedia(v)
       hls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => setPaused(true)))
@@ -51,7 +58,11 @@ export function VideoPlayer({ request }: { request: PlayRequest }) {
           hls!.destroy()
           v.src = request.fallback
           v.play().catch(() => setPaused(true))
-        } else setError('The stream stopped. Check the connection and try again.')
+        } else {
+          const status = (data.response as any)?.code
+          const what = data.details?.replace(/([A-Z])/g, ' $1').trim().toLowerCase()
+          setError(`The stream stopped (${what}${status ? `, ${status}` : ''}). Check the connection and try again.`)
+        }
       })
     } else {
       v.src = request.url

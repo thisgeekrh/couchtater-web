@@ -279,11 +279,6 @@ export class PlexClient {
       'X-Plex-Client-Identifier': deviceId(),
       'X-Plex-Product': PRODUCT,
       'X-Plex-Platform': 'Chrome',
-      'X-Plex-Client-Profile-Extra': [
-        'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac)',
-        'add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.bitDepth&value=8)',
-        'add-limitation(scope=videoCodec&scopeName=h264&type=match&name=video.profile&list=baseline|main|high)'
-      ].join('+'),
       'X-Plex-Device': 'Tesla',
       'X-Plex-Token': server.accessToken
     })}`
