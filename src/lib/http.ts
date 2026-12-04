@@ -9,7 +9,16 @@ export async function fetchJSON<T = any>(url: string, init: RequestInit & { time
   const timer = setTimeout(() => controller.abort(), init.timeout ?? 20000)
   try {
     const res = await fetch(url, { ...init, signal: controller.signal })
-    if (!res.ok) throw new HttpError(res.status)
+    if (!res.ok) {
+      // Keep the server's own reason when it gives one (Real-Debrid sends {"error": "..."}).
+      let reason: string | undefined
+      try {
+        const body = await res.json()
+        const raw = body?.error ?? body?.message
+        if (typeof raw === 'string') reason = raw.replace(/_/g, ' ')
+      } catch { /* no readable body */ }
+      throw new HttpError(res.status, reason ? `${reason} (${res.status})` : undefined)
+    }
     const text = await res.text()
     return (text ? JSON.parse(text) : {}) as T
   } catch (e: any) {

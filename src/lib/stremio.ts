@@ -379,7 +379,8 @@ export class StremioClient {
       } catch (e) {
         // Fall back to the add-on's own link, which the video player can open directly.
         if (!s.url) throw e
-        return { url: s.url, hls: false, note: 'Playing the original file.' }
+        const why = e instanceof Error ? e.message : String(e)
+        return { url: s.url, hls: false, note: `Real-Debrid: ${why}. Trying the original link.` }
       }
     }
     if (s.url) return { url: s.url, hls: /\.m3u8(\?|$)/.test(s.url) }

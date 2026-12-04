@@ -52,6 +52,16 @@ export function VideoPlayer({ request }: { request: PlayRequest }) {
       v.play().catch(() => setPaused(true))
     }
     v.addEventListener('loadedmetadata', seekToStart, { once: true })
+    // Torrentio answers a failed Real-Debrid lookup with a short clip instead of the movie.
+    // Catch that and say what happened instead of playing a black screen.
+    const checkLength = () => {
+      const expected = request.item.duration ?? 0
+      if (request.item.source === 'stremio' && isFinite(v.duration) && v.duration < 180 && (expected === 0 || expected > 600)) {
+        v.pause()
+        setError(`This link sent back a short error clip, not the ${request.item.kind === 'episode' ? 'episode' : 'movie'}. ${request.note ?? ''}`.trim())
+      }
+    }
+    v.addEventListener('loadedmetadata', checkLength, { once: true })
     return () => {
       report('stopped')
       hls?.destroy()
@@ -109,7 +119,11 @@ export function VideoPlayer({ request }: { request: PlayRequest }) {
         onWaiting={() => setBuffering(true)}
         onPlaying={() => setBuffering(false)}
         onCanPlay={() => setBuffering(false)}
-        onEnded={close}
+        onEnded={e => {
+          // Only go back on its own after a real watch, not after a few seconds of a broken file.
+          if (e.currentTarget.duration > 300) close()
+          else setError(error ?? "That ended almost straight away, so the file didn't play. Try another stream.")
+        }}
         onError={() =>
           setError(
             request.item.source === 'stremio'
