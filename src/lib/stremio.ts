@@ -108,11 +108,16 @@ function toStream(s: any, addon: string, rdToken?: string): Stream | undefined {
 
 const RD = 'https://api.real-debrid.com/rest/1.0'
 
+/**
+ * Real-Debrid accepts its token in the address. Sending it that way (with a plain form body)
+ * keeps the request "simple", so the car's browser doesn't first ask Real-Debrid for
+ * permission, which it doesn't answer.
+ */
 async function rd(path: string, token: string, form?: Record<string, string>) {
-  return fetchJSON<any>(RD + path, {
+  const sep = path.includes('?') ? '&' : '?'
+  return fetchJSON<any>(`${RD}${path}${sep}auth_token=${encodeURIComponent(token)}`, {
     method: form ? 'POST' : 'GET',
-    headers: { Authorization: `Bearer ${token}`, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
-    body: form ? new URLSearchParams(form).toString() : undefined,
+    body: form ? new URLSearchParams(form) : undefined,
     timeout: 15000
   })
 }
@@ -367,9 +372,15 @@ export class StremioClient {
   /** The link to play: Real-Debrid's browser-ready stream when possible, else the file itself. */
   async resolve(s: Stream): Promise<{ url: string; hls: boolean; note?: string }> {
     if (s.realDebrid) {
-      const r = await realDebridStream(s.realDebrid)
-      if (r.hls) return { url: r.hls, hls: true }
-      if (r.direct) return { url: r.direct, hls: false, note: "Real-Debrid couldn't convert this one, so it plays as-is." }
+      try {
+        const r = await realDebridStream(s.realDebrid)
+        if (r.hls) return { url: r.hls, hls: true }
+        if (r.direct) return { url: r.direct, hls: false, note: "Real-Debrid couldn't convert this one, so it plays as-is." }
+      } catch (e) {
+        // Fall back to the add-on's own link, which the video player can open directly.
+        if (!s.url) throw e
+        return { url: s.url, hls: false, note: 'Playing the original file.' }
+      }
     }
     if (s.url) return { url: s.url, hls: /\.m3u8(\?|$)/.test(s.url) }
     throw new Error('This result is a torrent. Add your Real-Debrid token in Settings to play it.')

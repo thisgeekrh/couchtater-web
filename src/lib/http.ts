@@ -14,7 +14,11 @@ export async function fetchJSON<T = any>(url: string, init: RequestInit & { time
     return (text ? JSON.parse(text) : {}) as T
   } catch (e: any) {
     if (e?.name === 'AbortError') throw new Error('It took too long to answer.')
-    if (e instanceof TypeError) throw new Error("Couldn't reach it. Check the connection (and that it allows web apps).")
+    if (e instanceof TypeError) {
+      let host = 'the server'
+      try { host = new URL(url).host } catch { /* keep generic */ }
+      throw new Error(`Couldn't reach ${host}. Check the connection (and that it allows web apps).`)
+    }
     throw e
   } finally {
     clearTimeout(timer)
