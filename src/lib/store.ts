@@ -22,6 +22,8 @@ export interface StremioAccount {
 export interface AbsAccount {
   server: string
   token: string
+  /** Lets the app get a new token when the short-lived one runs out (Audiobookshelf 2.26+). */
+  refreshToken?: string
   username: string
 }
 

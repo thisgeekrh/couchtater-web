@@ -1,4 +1,5 @@
-import { fetchJSON, query } from './http'
+import { fetchJSON, query, HttpError } from './http'
+import { loadAccounts, saveAccounts } from './store'
 import { deviceId, type AbsAccount } from './store'
 
 export interface Book {
@@ -62,14 +63,21 @@ export async function login(server: string, username: string, password: string):
   if (base.startsWith('http://') && location.protocol === 'https:') {
     throw new Error('The car needs a secure (https://) address for Audiobookshelf.')
   }
-  const json = await fetchJSON<any>(`${base}/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
-  })
+  let json: any
+  try {
+    json = await fetchJSON<any>(`${base}/login`, {
+      method: 'POST',
+      // Ask for a refresh token too, so the app stays signed in after the access token expires.
+      headers: { 'Content-Type': 'application/json', 'x-return-tokens': 'true' },
+      body: JSON.stringify({ username, password })
+    })
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 401) throw new Error("Audiobookshelf didn't accept that username and password (401).")
+    throw e
+  }
   const token = json?.user?.accessToken ?? json?.user?.token
   if (!token) throw new Error("That username and password didn't work.")
-  return { server: base, token, username }
+  return { server: base, token, refreshToken: json?.user?.refreshToken, username }
 }
 
 export class AbsClient {
@@ -80,16 +88,50 @@ export class AbsClient {
     return `${this.account.server}${path}${q ? '?' + q : ''}`
   }
 
+  private refreshing?: Promise<boolean>
+
+  /** Trades the refresh token for a new access token and saves it. */
+  private refresh(): Promise<boolean> {
+    if (!this.account.refreshToken) return Promise.resolve(false)
+    this.refreshing ??= fetchJSON<any>(`${this.account.server}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'x-refresh-token': this.account.refreshToken }
+    })
+      .then(json => {
+        const token = json?.user?.accessToken
+        if (!token) return false
+        this.account.token = token
+        if (json?.user?.refreshToken) this.account.refreshToken = json.user.refreshToken
+        const all = loadAccounts()
+        if (all.abs) saveAccounts({ ...all, abs: { ...all.abs, token: this.account.token, refreshToken: this.account.refreshToken } })
+        return true
+      })
+      .catch(() => false)
+      .finally(() => { this.refreshing = undefined })
+    return this.refreshing
+  }
+
+  /** Runs a request, and once more with a fresh token if Audiobookshelf says the token ran out. */
+  private async authed<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run()
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 401 && (await this.refresh())) return run()
+      if (e instanceof HttpError && e.status === 401) throw new Error('Audiobookshelf signed you out. Sign in again in Settings.')
+      throw e
+    }
+  }
+
   private get<T = any>(path: string, params: Record<string, string | number | undefined> = {}) {
-    return fetchJSON<T>(this.url(path, params), { headers: { Authorization: `Bearer ${this.account.token}` } })
+    return this.authed(() => fetchJSON<T>(this.url(path, params), { headers: { Authorization: `Bearer ${this.account.token}` } }))
   }
 
   private send(path: string, method: string, body: unknown) {
-    return fetchJSON<any>(this.url(path), {
+    return this.authed(() => fetchJSON<any>(this.url(path), {
       method,
       headers: { Authorization: `Bearer ${this.account.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
-    })
+    }))
   }
 
   cover(id: string, width = 500) {
